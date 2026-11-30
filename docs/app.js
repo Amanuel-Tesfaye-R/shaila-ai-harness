@@ -249,6 +249,12 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   })
 
+  // Ensure planet video loops cleanly
+  const planetVid = document.getElementById('planet-video')
+  if (planetVid) {
+    planetVid.play().catch(() => {})
+  }
+
   // FAQ Accordion
   document.querySelectorAll('.faq-item').forEach((item) => {
     item.addEventListener('click', () => {
