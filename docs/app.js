@@ -261,10 +261,324 @@ function mountParticleOrb(canvas, options) {
   }
 }
 
+// 3D Modular Rubik's Cube Renderer for Hero Stage
+function mountRubiksHero(canvas, stageEl) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const mulMat = (a, b) => [
+    a[0] * b[0] + a[1] * b[3] + a[2] * b[6],
+    a[0] * b[1] + a[1] * b[4] + a[2] * b[7],
+    a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
+    a[3] * b[0] + a[4] * b[3] + a[5] * b[6],
+    a[3] * b[1] + a[4] * b[4] + a[5] * b[7],
+    a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
+    a[6] * b[0] + a[7] * b[3] + a[8] * b[6],
+    a[6] * b[1] + a[7] * b[4] + a[8] * b[7],
+    a[6] * b[2] + a[7] * b[5] + a[8] * b[8],
+  ]
+
+  const rotAxisMat = (axis, ang) => {
+    const c = Math.cos(ang)
+    const s = Math.sin(ang)
+    if (axis === 0) return [1, 0, 0, 0, c, -s, 0, s, c]
+    if (axis === 1) return [c, 0, s, 0, 1, 0, -s, 0, c]
+    return [c, -s, 0, s, c, 0, 0, 0, 1]
+  }
+
+  const tfVec = (m, x, y, z) => [
+    m[0] * x + m[1] * y + m[2] * z,
+    m[3] * x + m[4] * y + m[5] * z,
+    m[6] * x + m[7] * y + m[8] * z,
+  ]
+
+  // 6 faces in local cubie space: +X, -X, +Y, -Y, +Z, -Z
+  const FACE_DEFS = [
+    { n: [1, 0, 0], v: [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], check: (x) => x === 1, rgb: [20, 21, 24] },     // Obsidian Black
+    { n: [-1, 0, 0], v: [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]], check: (x) => x === -1, rgb: [245, 240, 234] }, // Warm Cream
+    { n: [0, 1, 0], v: [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]], check: (_, y) => y === 1, rgb: [255, 255, 255] },    // Pure White
+    { n: [0, -1, 0], v: [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]], check: (_, y) => y === -1, rgb: [44, 46, 52] }, // Graphite Slate
+    { n: [0, 0, 1], v: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], check: (_, __, z) => z === 1, rgb: [255, 76, 0] },   // Burnt Orange
+    { n: [0, 0, -1], v: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], check: (_, __, z) => z === -1, rgb: [255, 130, 62] }, // Warm Ember
+  ]
+
+  const cubies = []
+  for (let x = -1; x <= 1; x++) {
+    for (let y = -1; y <= 1; y++) {
+      for (let z = -1; z <= 1; z++) {
+        cubies.push({
+          gx: x,
+          gy: y,
+          gz: z,
+          mat: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          faces: FACE_DEFS.map((f) => (f.check(x, y, z) ? f.rgb : null)),
+          seed: Math.abs(x * 7 + y * 13 + z * 19),
+        })
+      }
+    }
+  }
+
+  // Choreography state machine: twist -> twist -> twist -> explode/stretch -> assemble -> repeat
+  let mode = 'twist'
+  let modeStart = performance.now()
+  let twistCount = 0
+  let curAxis = 1
+  let curLayer = 1
+  let curDir = 1
+  let explodeMode = 0 // 0 = radial multi-part burst, 1 = front slice stretch-out
+  let pointer = { x: 0, y: 0, active: false }
+  let tiltX = 0
+  let tiltY = 0
+
+  const pickTwist = (now) => {
+    mode = 'twist'
+    modeStart = now
+    curAxis = (curAxis + 1 + Math.floor(Math.random() * 2)) % 3
+    curLayer = [-1, 0, 1][Math.floor(Math.random() * 3)]
+    curDir = Math.random() > 0.5 ? 1 : -1
+  }
+
+  const triggerExplode = (now) => {
+    mode = 'explode'
+    modeStart = now
+    explodeMode = (explodeMode + 1) % 2
+  }
+
+  if (stageEl) {
+    stageEl.addEventListener('mousemove', (e) => {
+      const r = stageEl.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) {
+        pointer.x = ((e.clientX - r.left) / r.width - 0.5) * 2
+        pointer.y = ((e.clientY - r.top) / r.height - 0.5) * 2
+        pointer.active = true
+      }
+    })
+    stageEl.addEventListener('mouseleave', () => { pointer.active = false })
+    stageEl.addEventListener('click', () => {
+      if (mode === 'twist') {
+        // Snap current twist cleanly first
+        const m = rotAxisMat(curAxis, curDir * Math.PI * 0.5)
+        cubies.forEach((c) => {
+          const coord = curAxis === 0 ? c.gx : curAxis === 1 ? c.gy : c.gz
+          if (coord === curLayer) {
+            c.mat = mulMat(m, c.mat).map((v) => Math.round(v))
+            const [nx, ny, nz] = tfVec(m, c.gx, c.gy, c.gz)
+            c.gx = Math.round(nx); c.gy = Math.round(ny); c.gz = Math.round(nz)
+          }
+        })
+      }
+      triggerExplode(performance.now())
+    })
+  }
+
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+  const easeOutBack = (t) => {
+    const c1 = 1.70158
+    const c3 = c1 + 1
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2)
+  }
+
+  const TWIST_MS = 480
+  const EXPLODE_MS = 2200
+  const HOLD_MS = 380
+
+  function draw(now) {
+    requestAnimationFrame(draw)
+
+    const rect = canvas.getBoundingClientRect()
+    const W = Math.max(260, Math.floor(rect.width))
+    const H = Math.max(260, Math.floor(rect.height))
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+      canvas.width = Math.floor(W * dpr)
+      canvas.height = Math.floor(H * dpr)
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, W, H)
+
+    const elapsed = now - modeStart
+    let twistAngle = 0
+    let stretchFactor = 0
+
+    if (mode === 'twist') {
+      const p = Math.min(1, elapsed / TWIST_MS)
+      twistAngle = easeInOut(p) * curDir * Math.PI * 0.5
+      if (p >= 1) {
+        const m = rotAxisMat(curAxis, curDir * Math.PI * 0.5)
+        cubies.forEach((c) => {
+          const coord = curAxis === 0 ? c.gx : curAxis === 1 ? c.gy : c.gz
+          if (coord === curLayer) {
+            c.mat = mulMat(m, c.mat).map((v) => Math.round(v))
+            const [nx, ny, nz] = tfVec(m, c.gx, c.gy, c.gz)
+            c.gx = Math.round(nx); c.gy = Math.round(ny); c.gz = Math.round(nz)
+          }
+        })
+        twistCount++
+        if (twistCount >= 4) {
+          twistCount = 0
+          triggerExplode(now)
+        } else {
+          mode = 'hold'
+          modeStart = now
+        }
+      }
+    } else if (mode === 'hold') {
+      if (elapsed >= HOLD_MS) pickTwist(now)
+    } else if (mode === 'explode') {
+      const p = Math.min(1, elapsed / EXPLODE_MS)
+      // Smoothly stretch out (0..0.42), hover open (0.42..0.68), snap back together (0.68..1.0)
+      if (p < 0.42) {
+        stretchFactor = easeOutBack(p / 0.42)
+      } else if (p < 0.68) {
+        stretchFactor = 1.0 + Math.sin(((p - 0.42) / 0.26) * Math.PI) * 0.08
+      } else {
+        stretchFactor = 1 - easeInOut((p - 0.68) / 0.32)
+      }
+      if (p >= 1) {
+        stretchFactor = 0
+        pickTwist(now)
+      }
+    }
+
+    tiltX += ((pointer.active ? pointer.y * 0.35 : 0) - tiltX) * 0.08
+    tiltY += ((pointer.active ? pointer.x * 0.45 : 0) - tiltY) * 0.08
+
+    const t = now * 0.00055
+    const camMat = mulMat(
+      rotAxisMat(0, 0.52 + Math.sin(t * 0.7) * 0.14 + tiltX),
+      rotAxisMat(1, t * 0.85 + tiltY),
+    )
+
+    const unit = Math.min(W, H) * 0.115
+    const gap = 1.06 + stretchFactor * 0.12
+    const half = unit * 0.46
+    const focal = 760
+    const cx = W * 0.5
+    const cy = H * 0.44
+    const twistMat = mode === 'twist' ? rotAxisMat(curAxis, twistAngle) : null
+
+    const faceList = []
+
+    for (let i = 0; i < cubies.length; i++) {
+      const c = cubies[i]
+      let cMat = c.mat
+      let px = c.gx
+      let py = c.gy
+      let pz = c.gz
+
+      if (twistMat) {
+        const coord = curAxis === 0 ? c.gx : curAxis === 1 ? c.gy : c.gz
+        if (coord === curLayer) {
+          cMat = mulMat(twistMat, c.mat)
+          ;[px, py, pz] = tfVec(twistMat, px, py, pz)
+        }
+      }
+
+      // Apply modular stretch / fall-out offset during explode phase
+      let sxOff = 0
+      let syOff = 0
+      let szOff = 0
+      if (stretchFactor > 0.001) {
+        if (explodeMode === 1 && pz > 0.5) {
+          // One whole modular layer stretches far forward & fans out
+          sxOff = px * stretchFactor * 0.55
+          syOff = py * stretchFactor * 0.55 - stretchFactor * 0.18
+          szOff = stretchFactor * 1.45
+        } else if (explodeMode === 0) {
+          // Radial burst + slight gravity drop on outer modules
+          const fall = ((c.seed % 5) === 0 ? 0.55 : 0.15) * stretchFactor
+          sxOff = px * stretchFactor * 0.72
+          syOff = py * stretchFactor * 0.72 + fall
+          szOff = pz * stretchFactor * 0.72
+        } else {
+          sxOff = px * stretchFactor * 0.25
+          syOff = py * stretchFactor * 0.25
+          szOff = pz * stretchFactor * 0.25
+        }
+      }
+
+      const worldMat = mulMat(camMat, cMat)
+      const [wx, wy, wz] = tfVec(camMat, (px * gap + sxOff) * unit, (py * gap + syOff) * unit, (pz * gap + szOff) * unit)
+
+      for (let f = 0; f < 6; f++) {
+        const fd = FACE_DEFS[f]
+        const [nx, ny, nz] = tfVec(worldMat, fd.n[0], fd.n[1], fd.n[2])
+        if (nz <= 0.02) continue // Back-face cull
+
+        const pts = []
+        let zSum = 0
+        for (let k = 0; k < 4; k++) {
+          const lv = fd.v[k]
+          const [vx, vy, vz] = tfVec(worldMat, lv[0] * half, lv[1] * half, lv[2] * half)
+          const fx = wx + vx
+          const fy = wy + vy
+          const fz = wz + vz
+          const persp = focal / (focal - fz)
+          pts.push([cx + fx * persp, cy + fy * persp])
+          zSum += fz
+        }
+
+        // Light shading (directional from top-left-front)
+        const light = Math.max(0.42, Math.min(1.12, 0.74 + (-nx * 0.28 - ny * 0.34 + nz * 0.38)))
+        faceList.push({
+          z: zSum * 0.25,
+          pts,
+          rgb: c.faces[f],
+          light,
+        })
+      }
+    }
+
+    // Painter's algorithm back-to-front
+    faceList.sort((a, b) => a.z - b.z)
+
+    for (let i = 0; i < faceList.length; i++) {
+      const f = faceList[i]
+      const p = f.pts
+
+      // Draw cubie body shell
+      ctx.beginPath()
+      ctx.moveTo(p[0][0], p[0][1])
+      ctx.lineTo(p[1][0], p[1][1])
+      ctx.lineTo(p[2][0], p[2][1])
+      ctx.lineTo(p[3][0], p[3][1])
+      ctx.closePath()
+      ctx.fillStyle = '#0c0d0f'
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+      ctx.lineWidth = 1
+      ctx.stroke()
+
+      if (f.rgb) {
+        // Inset colored module tile (80% scale toward face center)
+        const mx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) * 0.25
+        const my = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) * 0.25
+        const k = 0.8
+        const r = Math.min(255, Math.round(f.rgb[0] * f.light))
+        const g = Math.min(255, Math.round(f.rgb[1] * f.light))
+        const b = Math.min(255, Math.round(f.rgb[2] * f.light))
+
+        ctx.beginPath()
+        ctx.moveTo(mx + (p[0][0] - mx) * k, my + (p[0][1] - my) * k)
+        ctx.lineTo(mx + (p[1][0] - mx) * k, my + (p[1][1] - my) * k)
+        ctx.lineTo(mx + (p[2][0] - mx) * k, my + (p[2][1] - my) * k)
+        ctx.lineTo(mx + (p[3][0] - mx) * k, my + (p[3][1] - my) * k)
+        ctx.closePath()
+        ctx.fillStyle = `rgb(${r},${g},${b})`
+        ctx.fill()
+      }
+    }
+  }
+
+  requestAnimationFrame(draw)
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  const heroCanvas = document.getElementById('hero-orb-canvas')
-  if (heroCanvas) {
-    mountParticleOrb(heroCanvas, { rings: 72, segs: 96, scale: 0.42, centerY: 0.38, isLight: false })
+  const cubeCanvas = document.getElementById('hero-cube-canvas')
+  const cubeStage = document.getElementById('hero-cube-stage')
+  if (cubeCanvas) {
+    mountRubiksHero(cubeCanvas, cubeStage)
   }
 
   const sandboxEl = document.getElementById('orb-sandbox')

@@ -42,52 +42,49 @@
       </nav>
     </div>
 
-    <!-- Hero Section -->
+    <!-- Redesigned Hero Section: Modular 3D Rubik's Cube Stage -->
     <section id="top" class="hero">
-      <canvas id="hero-orb-canvas" aria-hidden="true"></canvas>
-      <div class="hero-inner">
-        <div class="hero-tag">
-          <span class="hero-tag-pill">v0.1.0</span>
-          <span>Standalone IDE + Gemini Live + Reach Bridge</span>
+      <div class="hero-shell">
+        <div class="hero-copy">
+          <div class="hero-tag">
+            <span class="hero-tag-pill">v0.1.0</span>
+            <span>Modular AI Harness · Gemini Live · Reach</span>
+          </div>
+
+          <h1>Modular AI harness that actually ships</h1>
+          <p class="hero-sub">
+            Swappable Cordis engine, live two-way Gemini voice calls, and 24/7 Reach Telegram control
+            packed in a native Windows app. Zero CLI dependencies required.
+          </p>
+
+          <div class="hero-ctas">
+            <a
+              href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe"
+              class="btn-hero-white"
+            >
+              Download Installer (.exe)
+            </a>
+            <a
+              href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-0.1.0-win-x64.zip"
+              class="btn-hero-glass"
+            >
+              Portable Build (.zip)
+            </a>
+          </div>
+
+          <div class="hero-proof-row">
+            <div class="proof-chip"><strong>01</strong><span>Zero Bundled Keys</span></div>
+            <div class="proof-chip"><strong>24kHz</strong><span>Gemini Live Voice</span></div>
+            <div class="proof-chip"><strong>MIT</strong><span>Modular Core</span></div>
+          </div>
         </div>
 
-        <h1>An AI harness that actually ships</h1>
-        <p class="hero-sub">
-          In-process Cordis agent engine, live two-way Gemini voice calls, and 24/7 Reach Telegram
-          control packed in a native Windows desktop app. Zero CLI dependencies required.
-        </p>
-
-        <div class="hero-ctas">
-          <a
-            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe"
-            class="btn-hero-white"
-          >
-            Download Installer (.exe)
-          </a>
-          <a
-            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-0.1.0-win-x64.zip"
-            class="btn-hero-glass"
-          >
-            Portable Build (.zip)
-          </a>
-        </div>
-      </div>
-
-      <div class="hero-stage">
-        <div class="float-stat">
-          <div class="stat-badge">01</div>
-          <h4>Zero Bundled Keys</h4>
-          <p>Bring your own Gemini, DeepSeek, OpenAI, or Ollama key stored locally in AppData.</p>
-        </div>
-
-        <div class="hero-frame">
-          <img src="./assets/dark-home.png" alt="Shaila AI Harness Desktop IDE" />
-        </div>
-
-        <div class="float-stat">
-          <div class="stat-badge">24k</div>
-          <h4>Gemini Live Voice</h4>
-          <p>Real-time audio call dock right beside Send with barge-in and live orb vibration.</p>
+        <div id="hero-cube-stage" class="hero-cube-stage" title="Click to separate and reassemble modules">
+          <canvas id="hero-cube-canvas" aria-label="Interactive modular 3D Rubik's cube"></canvas>
+          <div class="cube-caption">
+            <span class="cube-dot"></span>
+            <span>Modular Architecture · Click cube to separate &amp; rebuild</span>
+          </div>
         </div>
       </div>
     </section>
