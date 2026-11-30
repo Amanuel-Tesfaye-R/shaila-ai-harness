@@ -1,67 +1,80 @@
-// Aggressive Synchronized Starling Murmuration Renderer (shared between Hero & Interactive Sandbox)
+// Exact port of Shaila Desktop HomeSplashCanvas.tsx (96x128 = 12,288 audio-reactive spherical lattice)
+function buildOrbLattice(rings = 96, segs = 128) {
+  const count = rings * segs
+  const ux = new Float32Array(count)
+  const uy = new Float32Array(count)
+  const uz = new Float32Array(count)
+  const theta = new Float32Array(count)
+  const phi = new Float32Array(count)
+  const band = new Float32Array(count)
+
+  let idx = 0
+  for (let r = 0; r < rings; r++) {
+    const v = (r + 0.5) / rings
+    const th = Math.acos(1 - 2 * v)
+    const sinTh = Math.sin(th)
+    const cosTh = Math.cos(th)
+    const ringOffset = ((r * 0.6180339887) % 1) * ((Math.PI * 2) / segs) * 2.5
+
+    for (let s = 0; s < segs; s++) {
+      const ph = (s / segs) * Math.PI * 2 + ringOffset
+      ux[idx] = sinTh * Math.cos(ph)
+      uy[idx] = cosTh
+      uz[idx] = sinTh * Math.sin(ph)
+      theta[idx] = th
+      phi[idx] = ph
+      band[idx] = r % 6 === 0 || s % 11 === 0 ? 1 : 0
+      idx++
+    }
+  }
+
+  return { count, ux, uy, uz, theta, phi, band }
+}
+
 function mountParticleOrb(canvas, options) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const count = options.count || 2800
-  const px = new Float32Array(count)
-  const py = new Float32Array(count)
-  const pz = new Float32Array(count)
-  const vx = new Float32Array(count)
-  const vy = new Float32Array(count)
-  const vz = new Float32Array(count)
-  const phase = new Float32Array(count)
-  const agility = new Float32Array(count)
+  const lattice = buildOrbLattice(options.rings || 96, options.segs || 128)
+  const { count, ux, uy, uz, theta, phi, band } = lattice
 
-  // Seed dots across twisting initial ribbon clusters
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 * 7
-    const r = 0.25 + ((i * 0.6180339887) % 1) * 0.65
-    const th = Math.acos(1 - 2 * (((i * 0.381966) % 1)))
-    px[i] = Math.sin(th) * Math.cos(a) * r
-    py[i] = Math.cos(th) * r * 0.72
-    pz[i] = Math.sin(th) * Math.sin(a) * r
-    vx[i] = -Math.sin(a) * 0.8
-    vy[i] = Math.cos(a * 0.5) * 0.35
-    vz[i] = Math.cos(a) * 0.8
-    phase[i] = (i % 13) * 0.11
-    agility[i] = 0.82 + ((i * 0.754877) % 1) * 0.38
-  }
-
-  let pointer = { x: 0, y: 0, active: false }
-  let burstAt = null
+  let pointer = { x: 0, y: 0 }
+  let pulseStart = null
   let isLight = Boolean(options.isLight)
+  let liveMicRms = 0
+  let micActive = false
 
   const handleMove = (e) => {
     const rect = canvas.getBoundingClientRect()
     if (rect.width > 0 && rect.height > 0) {
       pointer.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2
       pointer.y = ((e.clientY - rect.top) / rect.height - 0.5) * 2
-      pointer.active = true
     }
   }
 
   if (options.interactiveHost) {
     options.interactiveHost.addEventListener('mousemove', handleMove)
-    options.interactiveHost.addEventListener('mouseleave', () => { pointer.active = false })
     options.interactiveHost.addEventListener('click', (e) => {
       if (e.target.closest('button')) return
-      burstAt = performance.now()
+      pulseStart = performance.now()
     })
   }
 
-  const BUCKETS = 5
+  const BUCKETS = 6
   const bx = Array.from({ length: BUCKETS }, () => [])
   const by = Array.from({ length: BUCKETS }, () => [])
   const bSize = Array.from({ length: BUCKETS }, () => [])
+  const FRAME_MS = 1000 / 48
   let lastDraw = 0
-  let tiltX = 0
-  let tiltY = 0
+  let smoothTiltX = 0
+  let smoothTiltY = 0
+  let smoothIn = 0
+  let smoothOut = 0
+  let phaseBoost = 0
 
   function draw(now) {
     requestAnimationFrame(draw)
-    if (now - lastDraw < 18) return
-    const dt = Math.min(0.036, lastDraw ? (now - lastDraw) * 0.001 : 0.02)
+    if (now - lastDraw < FRAME_MS) return
     lastDraw = now
 
     const rect = canvas.getBoundingClientRect()
@@ -76,30 +89,54 @@ function mountParticleOrb(canvas, options) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, W, H)
 
-    const t = now * 0.00115
-    let burstEnv = 0
-    if (burstAt !== null) {
-      const elapsed = (now - burstAt) / 1100
-      if (elapsed >= 1) burstAt = null
-      else burstEnv = Math.sin(elapsed * Math.PI) * (1 - elapsed * 0.5)
+    // Alternating aggressive speech cadence (or real mic RMS if enabled) matching Gemini Live Call
+    const sec = now * 0.001
+    const cycle = (sec * 0.42) % 2
+    const simIn = micActive
+      ? liveMicRms
+      : cycle < 0.85
+        ? Math.max(0, 0.35 + 0.45 * Math.sin(sec * 11.5) * Math.sin(sec * 4.3))
+        : 0.04
+    const simOut = cycle >= 0.92
+      ? Math.max(0, 0.42 + 0.52 * Math.abs(Math.sin(sec * 9.8 + 0.7)) * Math.sin(sec * 3.1))
+      : 0.05
+
+    const rawIn = Math.min(1, simIn)
+    const rawOut = Math.min(1, simOut)
+
+    smoothIn += (rawIn - smoothIn) * (rawIn > smoothIn ? 0.52 : 0.16)
+    smoothOut += (rawOut - smoothOut) * (rawOut > smoothOut ? 0.55 : 0.15)
+    const voiceEnergy = Math.min(1, Math.max(smoothIn, smoothOut))
+    phaseBoost += (smoothIn + smoothOut) * 0.085
+
+    const t = now * 0.00068 + phaseBoost
+
+    let pulseEnv = 0
+    let pulseRadiusPhase = 0
+    if (pulseStart !== null) {
+      const elapsed = (now - pulseStart) / 1400
+      if (elapsed >= 1) pulseStart = null
+      else {
+        pulseEnv = Math.sin(elapsed * Math.PI)
+        pulseRadiusPhase = elapsed * Math.PI * 2
+      }
     }
 
-    tiltX += ((pointer.active ? pointer.y * 0.34 : 0) - tiltX) * 0.09
-    tiltY += ((pointer.active ? pointer.x * 0.34 : 0) - tiltY) * 0.09
+    smoothTiltX += (pointer.y * 0.25 - smoothTiltX) * 0.08
+    smoothTiltY += (pointer.x * 0.25 - smoothTiltY) * 0.08
 
-    // Synchronized starling murmuration strictly contained inside a spherical / circular tunnel
-    const bankPulse = Math.pow(Math.max(0, Math.sin(t * 1.05)), 3)
-    const dirFlip = Math.sin(t * 0.48) >= 0 ? 1 : -1
+    const rotY = t * 0.4 + smoothTiltY
+    const rotX = Math.sin(t * 0.35) * 0.22 + smoothTiltX
+    const cosY = Math.cos(rotY)
+    const sinY = Math.sin(rotY)
+    const cosX = Math.cos(rotX)
+    const sinX = Math.sin(rotX)
 
     const cx = W * 0.5
-    const cy = H * (options.centerY || 0.5)
-    const baseR = Math.min(W, H) * (options.scale || 0.39)
-    const focal = 720
-
-    const cosY = Math.cos(tiltY + t * 0.14)
-    const sinY = Math.sin(tiltY + t * 0.14)
-    const cosX = Math.cos(tiltX)
-    const sinX = Math.sin(tiltX)
+    const cy = H * (options.centerY || 0.48)
+    const breathScale = 1 + smoothIn * 0.07 + smoothOut * 0.11 + 0.02
+    const baseR = Math.min(W, H) * (options.scale || 0.34) * breathScale
+    const focal = 700
 
     for (let b = 0; b < BUCKETS; b++) {
       bx[b].length = 0
@@ -107,147 +144,127 @@ function mountParticleOrb(canvas, options) {
       bSize[b].length = 0
     }
 
-    const maxSpeed = 2.45 + bankPulse * 1.35 + burstEnv * 1.4
-    const minSpeed = 0.85
+    const inVibAmp = smoothIn * 0.16
+    const outVibAmp = smoothOut * 0.21
 
     for (let i = 0; i < count; i++) {
-      let x = px[i]
-      let y = py[i]
-      let z = pz[i]
-      let ux = vx[i]
-      let uy = vy[i]
-      let uz = vz[i]
+      const th = theta[i]
+      const ph = phi[i]
 
-      // 1. Keep dots in a dynamic swirling spherical tunnel shell (0.62..1.00)
-      const rSq = x * x + y * y + z * z + 0.0001
-      const r = Math.sqrt(rSq)
-      const invR = 1 / r
-      const nx = x * invR
-      const ny = y * invR
-      const nz = z * invR
+      const w1 = Math.sin(th * 3.0 + t * 1.35) * Math.cos(ph * 3.0 - t * 1.1)
+      const w2 = Math.sin(th * 4.0 - ph * 3.0 + t * 1.7)
+      const w3 = Math.cos(th * 6.0 + ph * 4.0 - t * 1.95)
+      const audioVib =
+        (inVibAmp > 0.005 ? Math.sin(th * 9.0 + now * 0.018) * inVibAmp : 0) +
+        (outVibAmp > 0.005 ? Math.sin(ph * 7.0 - th * 5.0 + now * 0.022) * outVibAmp : 0)
+      const ripple = pulseEnv > 0 ? Math.sin(th * 4.0 - pulseRadiusPhase) * 0.14 * pulseEnv : 0
 
-      const lag = phase[i] * 0.45
-      const lt = t - lag
+      const radialAmp =
+        1.0 +
+        (0.105 + smoothOut * 0.05) * w1 +
+        (0.062 + smoothIn * 0.04) * w2 +
+        0.028 * w3 +
+        audioVib +
+        ripple
+      const r = baseR * radialAmp
 
-      // Target shell radius breathes gently & snaps on click while staying inside circle <= 1.0
-      const targetR = 0.78 + 0.16 * Math.sin(lt * 1.8 + nx * 2.4 - ny * 1.8) - burstEnv * 0.22 * Math.sin(r * 6)
-      const radialPull = (targetR - r) * 5.2
+      const px0 = ux[i] * r
+      const py0 = uy[i] * r
+      const pz0 = uz[i] * r
 
-      // 2. Synchronized tangential starling vortex + sharp curl waves along the sphere
-      const wave = Math.sin(nx * 2.8 + t * 2.5 - lag * 1.6)
-      const sw1 = Math.cos(ny * 3.1 - nz * 2.4 + t * 2.8)
-      const sw2 = Math.sin(nz * 2.9 + nx * 2.3 - t * 2.4)
+      const x1 = px0 * cosY - pz0 * sinY
+      const z1 = px0 * sinY + pz0 * cosY
+      const y2 = py0 * cosX - z1 * sinX
+      const z2 = py0 * sinX + z1 * cosX
 
-      // Tangential swirl axis tilted by cursor + time so the tunnel twists aggressively
-      const axisX = Math.sin(lt * 0.9) * 0.45 + (pointer.active ? pointer.y * 0.45 : 0)
-      const axisY = 1.0 * dirFlip
-      const axisZ = Math.cos(lt * 0.8) * 0.45 + (pointer.active ? pointer.x * 0.45 : 0)
-
-      // Cross product (axis x n) gives pure circular/spherical tangential velocity
-      const vxTan = axisY * nz - axisZ * ny
-      const vyTan = axisZ * nx - axisX * nz
-      const vzTan = axisX * ny - axisY * nx
-
-      const ag = agility[i]
-      const forceScale = (2.2 + bankPulse * 2.4 + burstEnv * 1.8) * ag
-      const ax = (vxTan * forceScale + sw1 * 0.95 + nx * radialPull)
-      const ay = (vyTan * forceScale + wave * 0.95 + ny * radialPull)
-      const az = (vzTan * forceScale + sw2 * 0.95 + nz * radialPull)
-
-      ux += ax * dt * 2.8
-      uy += ay * dt * 2.8
-      uz += az * dt * 2.8
-
-      const spd = Math.sqrt(ux * ux + uy * uy + uz * uz) || 0.001
-      if (spd > maxSpeed) {
-        const s = maxSpeed / spd
-        ux *= s; uy *= s; uz *= s
-      } else if (spd < minSpeed) {
-        const s = minSpeed / spd
-        ux *= s; uy *= s; uz *= s
-      }
-
-      x += ux * dt * 0.85
-      y += uy * dt * 0.85
-      z += uz * dt * 0.85
-
-      // Hard spherical circle boundary clamp (never escape r = 1.0)
-      const postRSq = x * x + y * y + z * z
-      if (postRSq > 1.0) {
-        const inv = 1.0 / Math.sqrt(postRSq)
-        x *= inv; y *= inv; z *= inv
-        // Reflect radial outward velocity cleanly back along tangent
-        const dot = x * ux + y * uy + z * uz
-        if (dot > 0) {
-          ux -= x * dot * 1.15
-          uy -= y * dot * 1.15
-          uz -= z * dot * 1.15
-        }
-      }
-
-      px[i] = x; py[i] = y; pz[i] = z
-      vx[i] = ux; vy[i] = uy; vz[i] = uz
-
-      // 3D camera projection
-      const wx = x * baseR
-      const wy = y * baseR
-      const wz = z * baseR
-      const x1 = wx * cosY - wz * sinY
-      const z1 = wx * sinY + wz * cosY
-      const y2 = wy * cosX - z1 * sinX
-      const z2 = wy * sinX + z1 * cosX
-
-      const persp = focal / (focal - z2 * 0.6)
+      const persp = focal / (focal - z2 * 0.65)
       const sx = cx + x1 * persp
       const sy = cy + y2 * persp
 
-      const accelMag = Math.sqrt(ax * ax + ay * ay + az * az)
-      const depthNorm = Math.max(0, Math.min(1, (z2 / baseR + 1) * 0.5))
-      const orangeSurge = accelMag > 4.6 || (bankPulse > 0.45 && wave > 0.45) || (burstEnv > 0.25 && spd > 1.7)
-      const bucket = orangeSurge ? 4 : Math.min(3, Math.floor(depthNorm * 4))
+      const nz = z2 / baseR
+      const rim = 1.0 - Math.min(1.0, Math.abs(nz))
+      const foldGlow = Math.max(0, w1 * 0.5 + 0.5)
+      const depthFade = nz > 0 ? 1.0 : 0.45
+      const intensity = Math.min(
+        1.0,
+        (Math.pow(rim, 1.55) * 0.92 + 0.09 + voiceEnergy * 0.22) *
+          (0.55 + 0.55 * foldGlow) *
+          depthFade,
+      )
 
+      if (intensity < 0.07) continue
+
+      const orangeThreshold = smoothOut > 0.08 ? -0.35 : 0.1
+      const isOrangeStrand =
+        (band[i] > 0.5 && w2 > orangeThreshold) ||
+        (smoothOut > 0.14 && w1 > 0.25) ||
+        (pulseEnv > 0.2 && w1 > 0.4)
+
+      let bucket = 0
+      if (isOrangeStrand) {
+        bucket = intensity > 0.46 || smoothOut > 0.15 ? 5 : 4
+      } else {
+        bucket = Math.min(3, Math.floor((intensity + smoothIn * 0.3) * 4))
+      }
+
+      const sizeBoost = voiceEnergy > 0.08 ? 0.5 * voiceEnergy : 0
       bx[bucket].push(sx)
       by[bucket].push(sy)
-      bSize[bucket].push(depthNorm > 0.62 ? 2.1 : depthNorm > 0.3 ? 1.6 : 1.15)
+      bSize[bucket].push((nz > 0.15 ? 1.3 : 0.95) + sizeBoost)
     }
 
-    const darkPal = [
-      'rgba(255,255,255,0.20)',
-      'rgba(255,255,255,0.42)',
-      'rgba(255,255,255,0.68)',
-      'rgba(255,255,255,0.92)',
-      'rgba(255,76,0,0.94)',
+    ctx.save()
+    if (!isLight) {
+      ctx.globalCompositeOperation = 'lighter'
+    }
+
+    const boostA = Math.min(0.24, voiceEnergy * 0.22)
+    const darkPalette = [
+      `rgba(228, 228, 231, ${(0.1 + boostA * 0.4).toFixed(2)})`,
+      `rgba(244, 244, 245, ${(0.22 + boostA * 0.6).toFixed(2)})`,
+      `rgba(250, 250, 250, ${(0.38 + boostA * 0.8).toFixed(2)})`,
+      `rgba(255, 255, 255, ${(0.65 + boostA).toFixed(2)})`,
+      `rgba(255, 108, 46, ${(0.32 + smoothOut * 0.35).toFixed(2)})`,
+      `rgba(255, 90, 31, ${(0.68 + smoothOut * 0.3).toFixed(2)})`,
     ]
-    const lightPal = [
-      'rgba(19,21,21,0.16)',
-      'rgba(19,21,21,0.34)',
-      'rgba(19,21,21,0.58)',
-      'rgba(19,21,21,0.85)',
-      'rgba(255,76,0,0.90)',
+    const lightPalette = [
+      `rgba(41, 37, 36, ${(0.07 + boostA * 0.3).toFixed(2)})`,
+      `rgba(41, 37, 36, ${(0.15 + boostA * 0.5).toFixed(2)})`,
+      `rgba(28, 25, 23, ${(0.26 + boostA * 0.7).toFixed(2)})`,
+      `rgba(28, 25, 23, ${(0.42 + boostA * 0.8).toFixed(2)})`,
+      `rgba(234, 88, 12, ${(0.28 + smoothOut * 0.35).toFixed(2)})`,
+      `rgba(255, 90, 31, ${(0.58 + smoothOut * 0.35).toFixed(2)})`,
     ]
-    const pal = isLight ? lightPal : darkPal
+    const palette = isLight ? lightPalette : darkPalette
 
     for (let b = 0; b < BUCKETS; b++) {
-      if (bx[b].length === 0) continue
-      ctx.fillStyle = pal[b]
-      for (let k = 0; k < bx[b].length; k++) {
-        const s = bSize[b][k]
-        ctx.fillRect(bx[b][k], by[b][k], s, s)
+      const xs = bx[b]
+      const ys = by[b]
+      const ss = bSize[b]
+      if (xs.length === 0) continue
+      ctx.fillStyle = palette[b]
+      for (let k = 0; k < xs.length; k++) {
+        const s = ss[k]
+        ctx.fillRect(xs[k], ys[k], s, s)
       }
     }
+
+    ctx.restore()
   }
 
   requestAnimationFrame(draw)
   return {
     setLight: (val) => { isLight = val },
-    pulse: () => { burstAt = performance.now() },
+    pulse: () => { pulseStart = performance.now() },
+    setMicLevel: (lvl) => { micActive = true; liveMicRms = lvl },
+    stopMic: () => { micActive = false; liveMicRms = 0 },
   }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   const heroCanvas = document.getElementById('hero-orb-canvas')
   if (heroCanvas) {
-    mountParticleOrb(heroCanvas, { count: 2200, scale: 0.46, centerY: 0.38, isLight: false })
+    mountParticleOrb(heroCanvas, { rings: 72, segs: 96, scale: 0.42, centerY: 0.38, isLight: false })
   }
 
   const sandboxEl = document.getElementById('orb-sandbox')
@@ -255,9 +272,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let demoOrb = null
   if (demoCanvas && sandboxEl) {
     demoOrb = mountParticleOrb(demoCanvas, {
-      count: 3200,
-      scale: 0.39,
-      centerY: 0.5,
+      rings: 96,
+      segs: 128,
+      scale: 0.36,
+      centerY: 0.48,
       interactiveHost: sandboxEl,
       isLight: false,
     })
