@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shaila AI Harness | Standalone AI Coding IDE + Gemini Live</title>
+    <link rel="icon" type="image/png" href="./assets/shaila.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Floating 3-Pill Header -->
+    <div class="nav-wrap">
+      <nav class="nav-bar">
+        <a href="#top" class="nav-pill brand-pill">
+          <img src="./assets/shaila.png" alt="Shaila" />
+          <span>Shaila</span>
+        </a>
+
+        <div class="nav-pill links-pill">
+          <a href="#inside">What's inside</a>
+          <a href="#workflows">Workflows</a>
+          <a href="#orb">3D Live Orb</a>
+          <a href="#quickstart">Quickstart</a>
+        </div>
+
+        <div class="nav-pill actions-pill">
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe"
+            class="icon-btn icon-btn-primary"
+          >
+            Download .EXE
+          </a>
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness"
+            target="_blank"
+            rel="noreferrer"
+            class="icon-btn icon-btn-dark"
+          >
+            GitHub
+          </a>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Hero Section -->
+    <section id="top" class="hero">
+      <canvas id="hero-orb-canvas" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <div class="hero-tag">
+          <span class="hero-tag-pill">v0.1.0</span>
+          <span>Standalone IDE + Gemini Live + Reach Bridge</span>
+        </div>
+
+        <h1>An AI harness that actually ships</h1>
+        <p class="hero-sub">
+          In-process Cordis agent engine, live two-way Gemini voice calls, and 24/7 Reach Telegram
+          control packed in a native Windows desktop app. Zero CLI dependencies required.
+        </p>
+
+        <div class="hero-ctas">
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe"
+            class="btn-hero-white"
+          >
+            Download Installer (.exe)
+          </a>
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-0.1.0-win-x64.zip"
+            class="btn-hero-glass"
+          >
+            Portable Build (.zip)
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-stage">
+        <div class="float-stat">
+          <div class="stat-badge">01</div>
+          <h4>Zero Bundled Keys</h4>
+          <p>Bring your own Gemini, DeepSeek, OpenAI, or Ollama key stored locally in AppData.</p>
+        </div>
+
+        <div class="hero-frame">
+          <img src="./assets/dark-home.png" alt="Shaila AI Harness Desktop IDE" />
+        </div>
+
+        <div class="float-stat">
+          <div class="stat-badge">24k</div>
+          <h4>Gemini Live Voice</h4>
+          <p>Real-time audio call dock right beside Send with barge-in and live orb vibration.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- What's Inside Bento Grid -->
+    <section id="inside" class="section">
+      <span class="kicker-pill">What's inside</span>
+      <h2 class="section-heading">
+        Built around a decoupled engine that keeps your tools, voice, and codebase clear.
+      </h2>
+
+      <div class="bento-grid">
+        <div class="bento-card bento-light span-7">
+          <div>
+            <div class="bento-icon">01</div>
+            <h3>In-process Cordis agent loop</h3>
+            <p>
+              Runs the extracted MIT core engine directly inside Electron main over IPC:
+              persistent append-only session logs, tool execution cards, and crash-safe state
+              without spinning up external servers.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-card bento-dark span-5">
+          <div>
+            <div class="bento-icon">02</div>
+            <h3>Gemini Live calls</h3>
+            <p>
+              Click Call right next to Send to talk full-duplex over BidiGenerateContent
+              (<code>gemini-2.5-flash-native-audio-latest</code> &amp; <code>gemini-3.8-live</code>)
+              with live captions.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-card bento-dark span-4">
+          <div>
+            <div class="bento-icon">03</div>
+            <h3>Reach Telegram Bridge</h3>
+            <p>
+              One-click clone and control for Amanuel-Tesfaye-R/reach: start/stop daemons, view
+              logs, edit tokens, and toggle Windows login auto-start.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-card bento-dark span-4">
+          <div>
+            <div class="bento-icon">04</div>
+            <h3>White &amp; OLED Black themes</h3>
+            <p>
+              Toggle cleanly between pure <code>#FFFFFF</code> daylight mode and deep
+              <code>#000000</code> obsidian dark mode paired with burnt orange controls.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-card bento-light span-4">
+          <div>
+            <div class="bento-icon">05</div>
+            <h3>Real local IDE panes</h3>
+            <p>
+              Resizable Explorer tree, live file Editor with save state, integrated PowerShell
+              terminal, and active Cordis plugin inspector.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Workflows Switcher -->
+    <section id="workflows" class="section" style="padding-top: 0;">
+      <div class="dotted-panel">
+        <span class="kicker-pill">Workflows</span>
+        <h2 class="section-heading">Adapted for the way you build and ship</h2>
+
+        <div class="tab-row">
+          <button type="button" class="tab-btn active" data-tab="builders">Solo Builders</button>
+          <button type="button" class="tab-btn" data-tab="voice">Gemini Live Voice</button>
+          <button type="button" class="tab-btn" data-tab="bridge">Remote Bridge (Reach)</button>
+          <button type="button" class="tab-btn" data-tab="light">White &amp; Orange IDE</button>
+        </div>
+
+        <div class="tab-showcase">
+          <div class="tab-showcase-meta">
+            <div>
+              <h4 id="tab-title">Native multi-pane desktop workspace</h4>
+              <p id="tab-desc">
+                Explore your repository, edit files in place, run PowerShell commands, and keep
+                full Cordis session logs persisted locally.
+              </p>
+            </div>
+          </div>
+          <img id="tab-img" src="./assets/dark-home.png" alt="Shaila Workflow Showcase" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Bold Metric + Interactive 3D Orb Sandbox -->
+    <section id="orb" class="section">
+      <div class="metrics-split">
+        <div>
+          <span class="kicker-pill">Visual Engine</span>
+          <div class="big-orange-num">12,288</div>
+          <h2 class="section-heading" style="margin-top: 0;">
+            Procedural particles vibrating live to your voice.
+          </h2>
+          <p style="margin-top: 16px; color: #525555; line-height: 1.6; font-size: 16px;">
+            Zero pre-rendered video files. Shaila renders a multi-harmonic spherical lattice on
+            HTML5 Canvas at 48 FPS that reacts continuously to microphone RMS input and Gemini Live
+            spoken audio output. Move your cursor or click inside the sandbox to pulse it.
+          </p>
+        </div>
+
+        <div id="orb-sandbox" class="orb-sandbox">
+          <canvas id="demo-orb-canvas" aria-hidden="true"></canvas>
+          <div class="orb-hud">
+            <span style="font-family: monospace; opacity: 0.72;">Move cursor or click to pulse</span>
+            <button id="orb-theme-toggle" type="button" class="orb-toggle">
+              Switch to Pure White
+            </button>
+          </div>
+          <div class="orb-hud">
+            <span style="font-weight: 600;">Shaila 3D Particle Matrix</span>
+            <span style="font-family: monospace; opacity: 0.65;">48 FPS · Pure Canvas</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quickstart & API Keys -->
+    <section id="quickstart" class="section" style="padding-top: 20px;">
+      <span class="kicker-pill">Quickstart &amp; API Keys</span>
+      <h2 class="section-heading">Zero secrets bundled. Up and running in 30 seconds.</h2>
+
+      <div class="steps-grid">
+        <div class="quote-card">
+          <div>
+            <h4>1. Download &amp; Launch</h4>
+            <p>
+              Grab the Windows installer or portable zip directly from GitHub Releases. No CLI tools
+              or extra runtimes required.
+            </p>
+          </div>
+          <div class="code-chip">Shaila-Setup-0.1.0.exe</div>
+        </div>
+
+        <div class="quote-card">
+          <div>
+            <h4>2. Add Your API Key</h4>
+            <p>
+              Paste your Google AI Studio Gemini key (or DeepSeek / OpenAI / Ollama URL) in the
+              Settings modal, or set <code>GEMINI_API_KEY</code> in your OS environment.
+            </p>
+          </div>
+          <div class="code-chip">%APPDATA%\Shaila\shaila-settings.json</div>
+        </div>
+
+        <div class="quote-card">
+          <div>
+            <h4>3. Optional Telegram Bridge</h4>
+            <p>
+              Open the <strong>Bridge</strong> tab and click <strong>Clone &amp; Install</strong> to
+              wire in Amanuel-Tesfaye-R/reach for 24/7 mobile access.
+            </p>
+          </div>
+          <div class="code-chip">github.com/Amanuel-Tesfaye-R/reach</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA Banner -->
+    <section class="section" style="padding-top: 24px;">
+      <div class="cta-band">
+        <h2>Ready to build with Shaila?</h2>
+        <p>
+          Download the native Windows release or clone the open-source MIT repository to customize
+          adapters, persona templates, and tools.
+        </p>
+        <div class="hero-ctas" style="margin-top: 28px;">
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe"
+            class="btn-hero-white"
+          >
+            Download Shaila-Setup-0.1.0.exe
+          </a>
+          <a
+            href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness"
+            target="_blank"
+            rel="noreferrer"
+            class="btn-hero-glass"
+          >
+            Browse Source on GitHub
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Copyright &copy; 2026 Amanuel Tesfaye. MIT License.</div>
+      <div class="footer-links">
+        <a href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness">Shaila AI Harness</a>
+        <a href="https://github.com/Amanuel-Tesfaye-R/reach">Reach Bridge</a>
+        <a href="https://github.com/Amanuel-Tesfaye-R/swappable-agent-framework">Swappable Agent Framework</a>
+      </div>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
