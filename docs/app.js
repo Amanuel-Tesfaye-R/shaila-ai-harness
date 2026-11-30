@@ -1,39 +1,35 @@
-// 3D Spherical Lattice Orb renderer (shared between Hero ambient aura and Interactive Sandbox)
+// Aggressive Synchronized Starling Murmuration Renderer (shared between Hero & Interactive Sandbox)
 function mountParticleOrb(canvas, options) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const rings = options.rings || 64
-  const segs = options.segs || 84
-  const count = rings * segs
-  const ux = new Float32Array(count)
-  const uy = new Float32Array(count)
-  const uz = new Float32Array(count)
-  const theta = new Float32Array(count)
-  const phi = new Float32Array(count)
-  const band = new Float32Array(count)
+  const count = options.count || 2800
+  const px = new Float32Array(count)
+  const py = new Float32Array(count)
+  const pz = new Float32Array(count)
+  const vx = new Float32Array(count)
+  const vy = new Float32Array(count)
+  const vz = new Float32Array(count)
+  const phase = new Float32Array(count)
+  const agility = new Float32Array(count)
 
-  let idx = 0
-  for (let r = 0; r < rings; r++) {
-    const v = (r + 0.5) / rings
-    const th = Math.acos(1 - 2 * v)
-    const sinTh = Math.sin(th)
-    const cosTh = Math.cos(th)
-    const ringOff = ((r * 0.6180339887) % 1) * ((Math.PI * 2) / segs) * 2.4
-    for (let s = 0; s < segs; s++) {
-      const ph = (s / segs) * Math.PI * 2 + ringOff
-      ux[idx] = sinTh * Math.cos(ph)
-      uy[idx] = cosTh
-      uz[idx] = sinTh * Math.sin(ph)
-      theta[idx] = th
-      phi[idx] = ph
-      band[idx] = r % 6 === 0 || s % 11 === 0 ? 1 : 0
-      idx++
-    }
+  // Seed dots across twisting initial ribbon clusters
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 * 7
+    const r = 0.25 + ((i * 0.6180339887) % 1) * 0.65
+    const th = Math.acos(1 - 2 * (((i * 0.381966) % 1)))
+    px[i] = Math.sin(th) * Math.cos(a) * r
+    py[i] = Math.cos(th) * r * 0.72
+    pz[i] = Math.sin(th) * Math.sin(a) * r
+    vx[i] = -Math.sin(a) * 0.8
+    vy[i] = Math.cos(a * 0.5) * 0.35
+    vz[i] = Math.cos(a) * 0.8
+    phase[i] = (i % 13) * 0.11
+    agility[i] = 0.82 + ((i * 0.754877) % 1) * 0.38
   }
 
-  let pointer = { x: 0, y: 0 }
-  let pulseAt = null
+  let pointer = { x: 0, y: 0, active: false }
+  let burstAt = null
   let isLight = Boolean(options.isLight)
 
   const handleMove = (e) => {
@@ -41,14 +37,16 @@ function mountParticleOrb(canvas, options) {
     if (rect.width > 0 && rect.height > 0) {
       pointer.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2
       pointer.y = ((e.clientY - rect.top) / rect.height - 0.5) * 2
+      pointer.active = true
     }
   }
 
   if (options.interactiveHost) {
     options.interactiveHost.addEventListener('mousemove', handleMove)
+    options.interactiveHost.addEventListener('mouseleave', () => { pointer.active = false })
     options.interactiveHost.addEventListener('click', (e) => {
       if (e.target.closest('button')) return
-      pulseAt = performance.now()
+      burstAt = performance.now()
     })
   }
 
@@ -62,7 +60,8 @@ function mountParticleOrb(canvas, options) {
 
   function draw(now) {
     requestAnimationFrame(draw)
-    if (now - lastDraw < 22) return
+    if (now - lastDraw < 18) return
+    const dt = Math.min(0.036, lastDraw ? (now - lastDraw) * 0.001 : 0.02)
     lastDraw = now
 
     const rect = canvas.getBoundingClientRect()
@@ -77,32 +76,33 @@ function mountParticleOrb(canvas, options) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, W, H)
 
-    const t = now * 0.00068
-    let pulseEnv = 0
-    let pulsePhase = 0
-    if (pulseAt !== null) {
-      const e = (now - pulseAt) / 1400
-      if (e >= 1) pulseAt = null
-      else {
-        pulseEnv = Math.sin(e * Math.PI)
-        pulsePhase = e * Math.PI * 2
-      }
+    const t = now * 0.00115
+    let burstEnv = 0
+    if (burstAt !== null) {
+      const elapsed = (now - burstAt) / 1100
+      if (elapsed >= 1) burstAt = null
+      else burstEnv = Math.sin(elapsed * Math.PI) * (1 - elapsed * 0.5)
     }
 
-    tiltX += (pointer.y * 0.28 - tiltX) * 0.08
-    tiltY += (pointer.x * 0.28 - tiltY) * 0.08
+    tiltX += ((pointer.active ? pointer.y * 0.34 : 0) - tiltX) * 0.09
+    tiltY += ((pointer.active ? pointer.x * 0.34 : 0) - tiltY) * 0.09
 
-    const rotY = t * 0.42 + tiltY
-    const rotX = Math.sin(t * 0.35) * 0.22 + tiltX
-    const cosY = Math.cos(rotY)
-    const sinY = Math.sin(rotY)
-    const cosX = Math.cos(rotX)
-    const sinX = Math.sin(rotX)
+    // Synchronized swooping flock spine + sudden aggressive banking surges
+    const bankPulse = Math.pow(Math.max(0, Math.sin(t * 0.85)), 4)
+    const dirFlip = Math.sin(t * 0.42) >= 0 ? 1 : -1
+    const leadX = Math.sin(t * 1.15) * 0.55 + (pointer.active ? pointer.x * 0.38 : 0)
+    const leadY = Math.sin(t * 1.75) * 0.34 + (pointer.active ? pointer.y * 0.28 : 0)
+    const leadZ = Math.cos(t * 0.95) * 0.52
 
     const cx = W * 0.5
     const cy = H * (options.centerY || 0.5)
-    const baseR = Math.min(W, H) * (options.scale || 0.36)
+    const baseR = Math.min(W, H) * (options.scale || 0.44)
     const focal = 680
+
+    const cosY = Math.cos(tiltY + t * 0.14)
+    const sinY = Math.sin(tiltY + t * 0.14)
+    const cosX = Math.cos(tiltX)
+    const sinX = Math.sin(tiltX)
 
     for (let b = 0; b < BUCKETS; b++) {
       bx[b].length = 0
@@ -110,52 +110,108 @@ function mountParticleOrb(canvas, options) {
       bSize[b].length = 0
     }
 
+    const maxSpeed = 1.95 + bankPulse * 1.15 + burstEnv * 1.5
+    const minSpeed = 0.65
+
     for (let i = 0; i < count; i++) {
-      const th = theta[i]
-      const ph = phi[i]
-      const w1 = Math.sin(th * 3 + t * 1.35) * Math.cos(ph * 3 - t * 1.1)
-      const w2 = Math.sin(th * 4 - ph * 3 + t * 1.7)
-      const ripple = pulseEnv > 0 ? Math.sin(th * 4 - pulsePhase) * 0.16 * pulseEnv : 0
-      const r = baseR * (1 + 0.11 * w1 + 0.065 * w2 + ripple)
+      let x = px[i]
+      let y = py[i]
+      let z = pz[i]
+      let ux = vx[i]
+      let uy = vy[i]
+      let uz = vz[i]
 
-      const px0 = ux[i] * r
-      const py0 = uy[i] * r
-      const pz0 = uz[i] * r
+      // 1. Aggressive curl-like synchronized flow field + sweeping ribbon wave
+      const ph = phase[i]
+      const wave = Math.sin(x * 2.6 + t * 2.1 - ph * 0.35)
+      const sw1 = Math.cos(y * 3.1 - z * 2.2 + t * 2.6)
+      const sw2 = Math.sin(z * 2.8 + x * 2.1 - t * 2.3)
 
-      const x1 = px0 * cosY - pz0 * sinY
-      const z1 = px0 * sinY + pz0 * cosY
-      const y2 = py0 * cosX - z1 * sinX
-      const z2 = py0 * sinX + z1 * cosX
+      // Tangential vortex + figure-8 dive steering shared across the flock
+      const tx = (-z * dirFlip + sw1 * 0.95) * (1.8 + bankPulse * 2.2)
+      const ty = (Math.sin(t * 1.9 + x * 2.0) * 0.95 + wave * 0.65) * 1.75
+      const tz = (x * dirFlip + sw2 * 0.95) * (1.8 + bankPulse * 2.2)
 
-      const persp = focal / (focal - z2 * 0.65)
+      // 2. Elastic flock cohesion toward moving murmuration center + crisp shell pressure
+      const dx = leadX - x
+      const dy = leadY - y
+      const dz = leadZ - z
+      const distSq = dx * dx + dy * dy + dz * dz + 0.0001
+      const dist = Math.sqrt(distSq)
+      const pull = dist > 0.72 ? 3.8 : dist < 0.22 ? -1.9 : 1.15
+
+      // 3. Click hawk-burst scatter impulse followed by rapid snap-back
+      const burstF = burstEnv > 0.01 ? (burstEnv > 0.45 ? -4.2 : 3.2) * burstEnv / Math.max(0.25, dist) : 0
+
+      const ag = agility[i]
+      const ax = (tx + dx * pull + (x - leadX) * burstF) * ag
+      const ay = (ty + dy * pull + (y - leadY) * burstF) * ag
+      const az = (tz + dz * pull + (z - leadZ) * burstF) * ag
+
+      ux += ax * dt * 2.6
+      uy += ay * dt * 2.6
+      uz += az * dt * 2.6
+
+      const spd = Math.sqrt(ux * ux + uy * uy + uz * uz) || 0.001
+      if (spd > maxSpeed) {
+        const s = maxSpeed / spd
+        ux *= s; uy *= s; uz *= s
+      } else if (spd < minSpeed) {
+        const s = minSpeed / spd
+        ux *= s; uy *= s; uz *= s
+      }
+
+      x += ux * dt * 0.92
+      y += uy * dt * 0.92
+      z += uz * dt * 0.92
+
+      // Soft bounding sphere containment
+      const radSq = x * x + y * y + z * z
+      if (radSq > 1.35) {
+        const inv = 1.16 / Math.sqrt(radSq)
+        x *= inv; y *= inv; z *= inv
+        ux *= 0.85; uy *= 0.85; uz *= 0.85
+      }
+
+      px[i] = x; py[i] = y; pz[i] = z
+      vx[i] = ux; vy[i] = uy; vz[i] = uz
+
+      // 3D camera projection
+      const wx = x * baseR
+      const wy = y * baseR
+      const wz = z * baseR
+      const x1 = wx * cosY - wz * sinY
+      const z1 = wx * sinY + wz * cosY
+      const y2 = wy * cosX - z1 * sinX
+      const z2 = wy * sinX + z1 * cosX
+
+      const persp = focal / (focal - z2 * 0.6)
       const sx = cx + x1 * persp
       const sy = cy + y2 * persp
 
-      const nz = z2 / baseR
-      const rim = 1 - Math.min(1, Math.abs(nz))
-      const intensity = Math.min(1, (Math.pow(rim, 1.5) * 0.92 + 0.08) * (nz > 0 ? 1 : 0.45))
-      if (intensity < 0.08) continue
+      const accelMag = Math.sqrt(ax * ax + ay * ay + az * az)
+      const depthNorm = Math.max(0, Math.min(1, (z2 / baseR + 1) * 0.5))
+      const orangeSurge = accelMag > 4.6 || (bankPulse > 0.45 && wave > 0.45) || (burstEnv > 0.25 && spd > 1.7)
+      const bucket = orangeSurge ? 4 : Math.min(3, Math.floor(depthNorm * 4))
 
-      const orange = (band[i] > 0.5 && w2 > 0.05) || (pulseEnv > 0.2 && w1 > 0.35)
-      const bucket = orange ? 4 : Math.min(3, Math.floor(intensity * 4))
       bx[bucket].push(sx)
       by[bucket].push(sy)
-      bSize[bucket].push(nz > 0.15 ? 1.4 : 1.0)
+      bSize[bucket].push(depthNorm > 0.62 ? 2.1 : depthNorm > 0.3 ? 1.6 : 1.15)
     }
 
     const darkPal = [
-      'rgba(255,255,255,0.10)',
-      'rgba(255,255,255,0.22)',
-      'rgba(255,255,255,0.38)',
+      'rgba(255,255,255,0.20)',
+      'rgba(255,255,255,0.42)',
       'rgba(255,255,255,0.68)',
-      'rgba(255,76,0,0.82)',
+      'rgba(255,255,255,0.92)',
+      'rgba(255,76,0,0.94)',
     ]
     const lightPal = [
-      'rgba(19,21,21,0.08)',
       'rgba(19,21,21,0.16)',
-      'rgba(19,21,21,0.28)',
-      'rgba(19,21,21,0.45)',
-      'rgba(255,76,0,0.75)',
+      'rgba(19,21,21,0.34)',
+      'rgba(19,21,21,0.58)',
+      'rgba(19,21,21,0.85)',
+      'rgba(255,76,0,0.90)',
     ]
     const pal = isLight ? lightPal : darkPal
 
@@ -172,14 +228,14 @@ function mountParticleOrb(canvas, options) {
   requestAnimationFrame(draw)
   return {
     setLight: (val) => { isLight = val },
-    pulse: () => { pulseAt = performance.now() },
+    pulse: () => { burstAt = performance.now() },
   }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   const heroCanvas = document.getElementById('hero-orb-canvas')
   if (heroCanvas) {
-    mountParticleOrb(heroCanvas, { rings: 56, segs: 72, scale: 0.48, centerY: 0.38, isLight: false })
+    mountParticleOrb(heroCanvas, { count: 2200, scale: 0.56, centerY: 0.4, isLight: false })
   }
 
   const sandboxEl = document.getElementById('orb-sandbox')
@@ -187,9 +243,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let demoOrb = null
   if (demoCanvas && sandboxEl) {
     demoOrb = mountParticleOrb(demoCanvas, {
-      rings: 72,
-      segs: 96,
-      scale: 0.38,
+      count: 3200,
+      scale: 0.44,
       centerY: 0.5,
       interactiveHost: sandboxEl,
       isLight: false,
