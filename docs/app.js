@@ -318,7 +318,7 @@ function mountRubiksHero(canvas, stageEl) {
     }
   }
 
-  // Choreography state machine: twist -> twist -> twist -> explode/stretch -> assemble -> repeat
+  // Choreography state machine: twist -> twist -> twist -> explode/stretch -> assemble -> repeat (plus solve on download)
   let mode = 'twist'
   let modeStart = performance.now()
   let twistCount = 0
@@ -329,6 +329,30 @@ function mountRubiksHero(canvas, stageEl) {
   let pointer = { x: 0, y: 0, active: false }
   let tiltX = 0
   let tiltY = 0
+  const moveHistory = []
+  const captionSpan = stageEl ? stageEl.querySelector('.cube-caption span:last-child') : null
+  const defaultCaption = captionSpan ? captionSpan.textContent : ''
+
+  const setCubeStatus = (stateClass, text) => {
+    if (stageEl) {
+      stageEl.classList.remove('is-solving', 'is-solved')
+      if (stateClass) stageEl.classList.add(stateClass)
+    }
+    if (captionSpan && text) captionSpan.textContent = text
+  }
+
+  const commitTwist = (axis, layer, dir, record = false) => {
+    const m = rotAxisMat(axis, dir * Math.PI * 0.5)
+    cubies.forEach((c) => {
+      const coord = axis === 0 ? c.gx : axis === 1 ? c.gy : c.gz
+      if (coord === layer) {
+        c.mat = mulMat(m, c.mat).map((v) => Math.round(v))
+        const [nx, ny, nz] = tfVec(m, c.gx, c.gy, c.gz)
+        c.gx = Math.round(nx); c.gy = Math.round(ny); c.gz = Math.round(nz)
+      }
+    })
+    if (record) moveHistory.push({ axis, layer, dir })
+  }
 
   const pickTwist = (now) => {
     mode = 'twist'
@@ -344,6 +368,31 @@ function mountRubiksHero(canvas, stageEl) {
     explodeMode = (explodeMode + 1) % 2
   }
 
+  const startNextSolveStep = (now) => {
+    if (moveHistory.length === 0) {
+      mode = 'solvedHold'
+      modeStart = now
+      setCubeStatus('is-solved', 'Solved · Shaila Ready for Launch')
+      return
+    }
+    const last = moveHistory.pop()
+    curAxis = last.axis
+    curLayer = last.layer
+    curDir = -last.dir
+    mode = 'solve'
+    modeStart = now
+  }
+
+  const triggerSolve = () => {
+    const now = performance.now()
+    if (mode === 'solve' || mode === 'solvedHold') return
+    if (mode === 'twist') {
+      commitTwist(curAxis, curLayer, curDir, true)
+    }
+    setCubeStatus('is-solving', 'Solving modular core for download...')
+    startNextSolveStep(now)
+  }
+
   if (stageEl) {
     stageEl.addEventListener('mousemove', (e) => {
       const r = stageEl.getBoundingClientRect()
@@ -355,18 +404,8 @@ function mountRubiksHero(canvas, stageEl) {
     })
     stageEl.addEventListener('mouseleave', () => { pointer.active = false })
     stageEl.addEventListener('click', () => {
-      if (mode === 'twist') {
-        // Snap current twist cleanly first
-        const m = rotAxisMat(curAxis, curDir * Math.PI * 0.5)
-        cubies.forEach((c) => {
-          const coord = curAxis === 0 ? c.gx : curAxis === 1 ? c.gy : c.gz
-          if (coord === curLayer) {
-            c.mat = mulMat(m, c.mat).map((v) => Math.round(v))
-            const [nx, ny, nz] = tfVec(m, c.gx, c.gy, c.gz)
-            c.gx = Math.round(nx); c.gy = Math.round(ny); c.gz = Math.round(nz)
-          }
-        })
-      }
+      if (mode === 'solve' || mode === 'solvedHold') return
+      if (mode === 'twist') commitTwist(curAxis, curLayer, curDir, true)
       triggerExplode(performance.now())
     })
   }
@@ -379,6 +418,8 @@ function mountRubiksHero(canvas, stageEl) {
   }
 
   const TWIST_MS = 480
+  const SOLVE_MS = 165
+  const SOLVED_HOLD_MS = 3200
   const EXPLODE_MS = 2200
   const HOLD_MS = 380
 
@@ -405,15 +446,7 @@ function mountRubiksHero(canvas, stageEl) {
       const p = Math.min(1, elapsed / TWIST_MS)
       twistAngle = easeInOut(p) * curDir * Math.PI * 0.5
       if (p >= 1) {
-        const m = rotAxisMat(curAxis, curDir * Math.PI * 0.5)
-        cubies.forEach((c) => {
-          const coord = curAxis === 0 ? c.gx : curAxis === 1 ? c.gy : c.gz
-          if (coord === curLayer) {
-            c.mat = mulMat(m, c.mat).map((v) => Math.round(v))
-            const [nx, ny, nz] = tfVec(m, c.gx, c.gy, c.gz)
-            c.gx = Math.round(nx); c.gy = Math.round(ny); c.gz = Math.round(nz)
-          }
-        })
+        commitTwist(curAxis, curLayer, curDir, true)
         twistCount++
         if (twistCount >= 4) {
           twistCount = 0
@@ -427,7 +460,6 @@ function mountRubiksHero(canvas, stageEl) {
       if (elapsed >= HOLD_MS) pickTwist(now)
     } else if (mode === 'explode') {
       const p = Math.min(1, elapsed / EXPLODE_MS)
-      // Smoothly stretch out (0..0.42), hover open (0.42..0.68), snap back together (0.68..1.0)
       if (p < 0.42) {
         stretchFactor = easeOutBack(p / 0.42)
       } else if (p < 0.68) {
@@ -437,6 +469,18 @@ function mountRubiksHero(canvas, stageEl) {
       }
       if (p >= 1) {
         stretchFactor = 0
+        pickTwist(now)
+      }
+    } else if (mode === 'solve') {
+      const p = Math.min(1, elapsed / SOLVE_MS)
+      twistAngle = easeInOut(p) * curDir * Math.PI * 0.5
+      if (p >= 1) {
+        commitTwist(curAxis, curLayer, curDir, false)
+        startNextSolveStep(now)
+      }
+    } else if (mode === 'solvedHold') {
+      if (elapsed >= SOLVED_HOLD_MS) {
+        setCubeStatus('', defaultCaption)
         pickTwist(now)
       }
     }
@@ -572,14 +616,24 @@ function mountRubiksHero(canvas, stageEl) {
   }
 
   requestAnimationFrame(draw)
+  return {
+    solve: triggerSolve,
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   const cubeCanvas = document.getElementById('hero-cube-canvas')
   const cubeStage = document.getElementById('hero-cube-stage')
+  let rubiksHero = null
   if (cubeCanvas) {
-    mountRubiksHero(cubeCanvas, cubeStage)
+    rubiksHero = mountRubiksHero(cubeCanvas, cubeStage)
   }
+
+  document.querySelectorAll('a[href*="releases/download"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rubiksHero) rubiksHero.solve()
+    })
+  })
 
   const sandboxEl = document.getElementById('orb-sandbox')
   const demoCanvas = document.getElementById('demo-orb-canvas')

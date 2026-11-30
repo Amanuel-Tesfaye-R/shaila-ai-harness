@@ -286,6 +286,23 @@ a {
   border-radius: 50%;
   background: var(--orange);
   box-shadow: 0 0 10px var(--orange);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.hero-cube-stage.is-solving .cube-caption {
+  border-color: rgba(255, 76, 0, 0.55);
+  color: #ffffff;
+}
+
+.hero-cube-stage.is-solved .cube-caption {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(19, 28, 22, 0.85);
+  color: #ffffff;
+}
+
+.hero-cube-stage.is-solved .cube-dot {
+  background: #22c55e;
+  box-shadow: 0 0 12px #22c55e;
 }
 
 .btn-hero-white {
