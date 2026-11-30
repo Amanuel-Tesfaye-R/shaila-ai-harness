@@ -87,17 +87,17 @@ function mountParticleOrb(canvas, options) {
     tiltX += ((pointer.active ? pointer.y * 0.34 : 0) - tiltX) * 0.09
     tiltY += ((pointer.active ? pointer.x * 0.34 : 0) - tiltY) * 0.09
 
-    // Synchronized swooping flock spine + sudden aggressive banking surges
+    // Synchronized starling murmuration strictly contained inside a spherical / circular tunnel
     const bankPulse = Math.pow(Math.max(0, Math.sin(t * 1.05)), 3)
     const dirFlip = Math.sin(t * 0.48) >= 0 ? 1 : -1
 
     const cx = W * 0.5
     const cy = H * (options.centerY || 0.5)
-    const baseR = Math.max(W, H) * (options.scale || 0.42)
+    const baseR = Math.min(W, H) * (options.scale || 0.39)
     const focal = 720
 
-    const cosY = Math.cos(tiltY + t * 0.1)
-    const sinY = Math.sin(tiltY + t * 0.1)
+    const cosY = Math.cos(tiltY + t * 0.14)
+    const sinY = Math.sin(tiltY + t * 0.14)
     const cosX = Math.cos(tiltX)
     const sinX = Math.sin(tiltX)
 
@@ -107,8 +107,8 @@ function mountParticleOrb(canvas, options) {
       bSize[b].length = 0
     }
 
-    const maxSpeed = 2.65 + bankPulse * 1.45 + burstEnv * 1.8
-    const minSpeed = 0.95
+    const maxSpeed = 2.45 + bankPulse * 1.35 + burstEnv * 1.4
+    const minSpeed = 0.85
 
     for (let i = 0; i < count; i++) {
       let x = px[i]
@@ -118,37 +118,41 @@ function mountParticleOrb(canvas, options) {
       let uy = vy[i]
       let uz = vz[i]
 
-      // 1. Sweeping delayed ribbon spine (real murmuration wave propagation across the flock)
-      const lag = phase[i] * 0.42
+      // 1. Keep dots in a dynamic swirling spherical tunnel shell (0.62..1.00)
+      const rSq = x * x + y * y + z * z + 0.0001
+      const r = Math.sqrt(rSq)
+      const invR = 1 / r
+      const nx = x * invR
+      const ny = y * invR
+      const nz = z * invR
+
+      const lag = phase[i] * 0.45
       const lt = t - lag
-      const leadX = Math.sin(lt * 1.25) * 0.92 + Math.cos(lt * 2.1) * 0.25 + (pointer.active ? pointer.x * 0.48 : 0)
-      const leadY = Math.sin(lt * 1.85) * 0.56 + Math.sin(lt * 0.9) * 0.22 + (pointer.active ? pointer.y * 0.36 : 0)
-      const leadZ = Math.cos(lt * 1.05) * 0.78
 
-      // 2. Aggressive curl-like synchronized flow field + sharp banking snap
-      const wave = Math.sin(x * 2.1 + t * 2.4 - lag * 1.8)
-      const sw1 = Math.cos(y * 2.4 - z * 1.9 + t * 2.9)
-      const sw2 = Math.sin(z * 2.2 + x * 1.8 - t * 2.5)
+      // Target shell radius breathes gently & snaps on click while staying inside circle <= 1.0
+      const targetR = 0.78 + 0.16 * Math.sin(lt * 1.8 + nx * 2.4 - ny * 1.8) - burstEnv * 0.22 * Math.sin(r * 6)
+      const radialPull = (targetR - r) * 5.2
 
-      const tx = (-z * dirFlip * 0.85 + sw1 * 1.35) * (2.1 + bankPulse * 2.4)
-      const ty = (Math.cos(lt * 2.2 + x * 1.6) * 1.25 + wave * 0.9) * 2.0
-      const tz = (x * dirFlip * 0.85 + sw2 * 1.35) * (2.1 + bankPulse * 2.4)
+      // 2. Synchronized tangential starling vortex + sharp curl waves along the sphere
+      const wave = Math.sin(nx * 2.8 + t * 2.5 - lag * 1.6)
+      const sw1 = Math.cos(ny * 3.1 - nz * 2.4 + t * 2.8)
+      const sw2 = Math.sin(nz * 2.9 + nx * 2.3 - t * 2.4)
 
-      // 3. Elastic ribbon cohesion + wide inner separation so flock billows instead of clumping
-      const dx = leadX - x
-      const dy = leadY - y
-      const dz = leadZ - z
-      const distSq = dx * dx + dy * dy + dz * dz + 0.0001
-      const dist = Math.sqrt(distSq)
-      const pull = dist > 0.62 ? 3.6 : dist < 0.32 ? -2.6 : 0.75
+      // Tangential swirl axis tilted by cursor + time so the tunnel twists aggressively
+      const axisX = Math.sin(lt * 0.9) * 0.45 + (pointer.active ? pointer.y * 0.45 : 0)
+      const axisY = 1.0 * dirFlip
+      const axisZ = Math.cos(lt * 0.8) * 0.45 + (pointer.active ? pointer.x * 0.45 : 0)
 
-      // 4. Click hawk-burst scatter impulse followed by rapid snap-back
-      const burstF = burstEnv > 0.01 ? (burstEnv > 0.45 ? -5.4 : 3.6) * burstEnv / Math.max(0.28, dist) : 0
+      // Cross product (axis x n) gives pure circular/spherical tangential velocity
+      const vxTan = axisY * nz - axisZ * ny
+      const vyTan = axisZ * nx - axisX * nz
+      const vzTan = axisX * ny - axisY * nx
 
       const ag = agility[i]
-      const ax = (tx + dx * pull + (x - leadX) * burstF) * ag
-      const ay = (ty + dy * pull + (y - leadY) * burstF) * ag
-      const az = (tz + dz * pull + (z - leadZ) * burstF) * ag
+      const forceScale = (2.2 + bankPulse * 2.4 + burstEnv * 1.8) * ag
+      const ax = (vxTan * forceScale + sw1 * 0.95 + nx * radialPull)
+      const ay = (vyTan * forceScale + wave * 0.95 + ny * radialPull)
+      const az = (vzTan * forceScale + sw2 * 0.95 + nz * radialPull)
 
       ux += ax * dt * 2.8
       uy += ay * dt * 2.8
@@ -163,16 +167,22 @@ function mountParticleOrb(canvas, options) {
         ux *= s; uy *= s; uz *= s
       }
 
-      x += ux * dt * 0.96
-      y += uy * dt * 0.96
-      z += uz * dt * 0.96
+      x += ux * dt * 0.85
+      y += uy * dt * 0.85
+      z += uz * dt * 0.85
 
-      // Wide soft bounding volume
-      const radSq = x * x + y * y + z * z
-      if (radSq > 2.4) {
-        const inv = 1.54 / Math.sqrt(radSq)
+      // Hard spherical circle boundary clamp (never escape r = 1.0)
+      const postRSq = x * x + y * y + z * z
+      if (postRSq > 1.0) {
+        const inv = 1.0 / Math.sqrt(postRSq)
         x *= inv; y *= inv; z *= inv
-        ux *= 0.88; uy *= 0.88; uz *= 0.88
+        // Reflect radial outward velocity cleanly back along tangent
+        const dot = x * ux + y * uy + z * uz
+        if (dot > 0) {
+          ux -= x * dot * 1.15
+          uy -= y * dot * 1.15
+          uz -= z * dot * 1.15
+        }
       }
 
       px[i] = x; py[i] = y; pz[i] = z
@@ -237,7 +247,7 @@ function mountParticleOrb(canvas, options) {
 document.addEventListener('DOMContentLoaded', () => {
   const heroCanvas = document.getElementById('hero-orb-canvas')
   if (heroCanvas) {
-    mountParticleOrb(heroCanvas, { count: 2200, scale: 0.56, centerY: 0.4, isLight: false })
+    mountParticleOrb(heroCanvas, { count: 2200, scale: 0.46, centerY: 0.38, isLight: false })
   }
 
   const sandboxEl = document.getElementById('orb-sandbox')
@@ -246,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (demoCanvas && sandboxEl) {
     demoOrb = mountParticleOrb(demoCanvas, {
       count: 3200,
-      scale: 0.44,
+      scale: 0.39,
       centerY: 0.5,
       interactiveHost: sandboxEl,
       isLight: false,
