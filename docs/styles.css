@@ -921,7 +921,11 @@ footer {
     gap: 24px;
   }
   .planet-tilt-chip {
-    right: 0;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    display: inline-block;
+    margin-top: 12px;
   }
   .links-pill {
     display: none;
