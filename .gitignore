@@ -1,0 +1,14 @@
+node_modules/
+dist/
+release/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop/dist/
+desktop/release/
+desktop/node_modules/
+dsh-core-engine/**/node_modules/
+dsh-core-engine/**/lib/
+dsh-core-engine/**/dist/
