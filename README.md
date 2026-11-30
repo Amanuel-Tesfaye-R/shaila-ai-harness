@@ -4,8 +4,12 @@
 
 [![CI](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ff5a1f.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Amanuel-Tesfaye-R/shaila-ai-harness?color=ff5a1f)](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-18181b.svg)](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases)
+[![Download Installer](https://img.shields.io/badge/Download-Windows%20Installer%20(.exe)-ff5a1f?style=for-the-badge&logo=windows)](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe)
+[![Download Portable](https://img.shields.io/badge/Download-Portable%20(.zip)-18181b?style=for-the-badge)](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-0.1.0-win-x64.zip)
+
+> **Direct Windows Downloads:**
+> - **Windows Installer:** [Shaila-Setup-0.1.0.exe](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-Setup-0.1.0.exe) *(installs desktop & Start Menu shortcuts automatically)*
+> - **Portable Build:** [Shaila-0.1.0-win-x64.zip](https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness/releases/download/v0.1.0/Shaila-0.1.0-win-x64.zip) *(unzip anywhere and double-click `Shaila.exe`)*
 
 **Standalone AI coding desktop IDE powered by `dsh-core-engine`, Google Gemini Native + Live Voice Calls, OpenAI-compatible models, and integrated Reach Telegram Bridge management.**
 
