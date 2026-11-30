@@ -248,4 +248,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (imgEl) imgEl.setAttribute('src', item.img)
     })
   })
+
+  // FAQ Accordion
+  document.querySelectorAll('.faq-item').forEach((item) => {
+    item.addEventListener('click', () => {
+      const wasOpen = item.classList.contains('open')
+      document.querySelectorAll('.faq-item').forEach((el) => {
+        el.classList.remove('open')
+        const icon = el.querySelector('.faq-toggle')
+        if (icon) icon.textContent = '+'
+      })
+      if (!wasOpen) {
+        item.classList.add('open')
+        const icon = item.querySelector('.faq-toggle')
+        if (icon) icon.innerHTML = '&times;'
+      }
+    })
+  })
 })

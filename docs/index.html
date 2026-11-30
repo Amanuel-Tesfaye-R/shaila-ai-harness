@@ -187,6 +187,25 @@
       </div>
     </section>
 
+    <!-- Horizon Rotating Planet Section -->
+    <section id="planet" class="section" style="padding-top: 24px;">
+      <div class="planet-stage">
+        <span class="kicker-pill">Open architecture, global scale</span>
+        <h2 class="section-heading">How builders run AI across every stack</h2>
+
+        <div class="planet-metric-wrap">
+          <div class="planet-metric">38+ Models</div>
+          <div class="planet-tilt-chip">Gemini, Live Voice &amp; Local LLMs</div>
+        </div>
+
+        <div class="planet-video-wrap">
+          <video autoplay loop muted playsinline preload="auto" aria-label="Rotating Earth horizon">
+            <source src="./assets/planet.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    </section>
+
     <!-- Bold Metric + Interactive 3D Orb Sandbox -->
     <section id="orb" class="section">
       <div class="metrics-split">
@@ -256,6 +275,99 @@
             </p>
           </div>
           <div class="code-chip">github.com/Amanuel-Tesfaye-R/reach</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Accordion -->
+    <section id="faq" class="section" style="padding-top: 24px;">
+      <div class="faq-grid">
+        <div>
+          <span class="kicker-pill">Common questions</span>
+          <h2 class="section-heading" style="margin-top: 14px;">Frequently asked questions</h2>
+
+          <div class="faq-side-card">
+            <div class="bento-icon" style="margin-bottom: 14px;">?</div>
+            <h4 style="margin: 0 0 8px; font-family: var(--font-display); font-size: 19px;">
+              Need the code or release?
+            </h4>
+            <p style="margin: 0 0 18px; font-size: 13.5px; color: #525555; line-height: 1.5;">
+              Browse issues, inspect <code>dsh-core-engine</code>, or grab the latest Windows
+              installer on GitHub.
+            </p>
+            <a
+              href="https://github.com/Amanuel-Tesfaye-R/shaila-ai-harness"
+              target="_blank"
+              rel="noreferrer"
+              class="btn-hero-white"
+              style="background: #131515; color: #ffffff; padding: 11px 20px; font-size: 13px;"
+            >
+              Open GitHub Repo
+            </a>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <div class="faq-q">
+              <span>Where does Shaila get my Gemini API key?</span>
+              <span class="faq-toggle">&times;</span>
+            </div>
+            <div class="faq-a">
+              Zero keys are bundled in the installer. On first launch, paste your own Google AI
+              Studio key in Settings (or set <code>GEMINI_API_KEY</code> in your OS environment). It
+              stays stored strictly locally in <code>%APPDATA%\Shaila\shaila-settings.json</code>.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">
+              <span>Do I need Antigravity CLI installed?</span>
+              <span class="faq-toggle">+</span>
+            </div>
+            <div class="faq-a">
+              No. Shaila runs its own bundled MIT engine (<code>dsh-core-engine</code>), workspace
+              tools, Gemini adapter, and Gemini Live voice directly inside Electron with zero CLI
+              prerequisites.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">
+              <span>How does Gemini Live Voice work?</span>
+              <span class="faq-toggle">+</span>
+            </div>
+            <div class="faq-a">
+              Click the <strong>Call</strong> button right beside Send to connect via
+              <code>BidiGenerateContent</code> WebSocket (<code>gemini-2.5-flash-native-audio-latest</code>
+              or <code>gemini-3.8-live</code>), streaming 16kHz mic input while the 3D particle orb
+              vibrates to both your voice and Shaila's spoken audio.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">
+              <span>How do I connect the Reach Telegram bridge?</span>
+              <span class="faq-toggle">+</span>
+            </div>
+            <div class="faq-a">
+              Open the <strong>Bridge</strong> tab inside Shaila and click
+              <strong>Clone &amp; Install</strong> to set up
+              <code>Amanuel-Tesfaye-R/reach</code> in one click, manage PIDs, inspect logs, and
+              enable Windows login auto-start.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">
+              <span>Is Shaila AI Harness open source?</span>
+              <span class="faq-toggle">+</span>
+            </div>
+            <div class="faq-a">
+              Yes. It is distributed cleanly under the MIT License with full source code,
+              customizable persona templates, and Windows release binaries on GitHub.
+            </div>
+          </div>
         </div>
       </div>
     </section>
