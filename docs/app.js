@@ -88,19 +88,16 @@ function mountParticleOrb(canvas, options) {
     tiltY += ((pointer.active ? pointer.x * 0.34 : 0) - tiltY) * 0.09
 
     // Synchronized swooping flock spine + sudden aggressive banking surges
-    const bankPulse = Math.pow(Math.max(0, Math.sin(t * 0.85)), 4)
-    const dirFlip = Math.sin(t * 0.42) >= 0 ? 1 : -1
-    const leadX = Math.sin(t * 1.15) * 0.55 + (pointer.active ? pointer.x * 0.38 : 0)
-    const leadY = Math.sin(t * 1.75) * 0.34 + (pointer.active ? pointer.y * 0.28 : 0)
-    const leadZ = Math.cos(t * 0.95) * 0.52
+    const bankPulse = Math.pow(Math.max(0, Math.sin(t * 1.05)), 3)
+    const dirFlip = Math.sin(t * 0.48) >= 0 ? 1 : -1
 
     const cx = W * 0.5
     const cy = H * (options.centerY || 0.5)
-    const baseR = Math.min(W, H) * (options.scale || 0.44)
-    const focal = 680
+    const baseR = Math.max(W, H) * (options.scale || 0.42)
+    const focal = 720
 
-    const cosY = Math.cos(tiltY + t * 0.14)
-    const sinY = Math.sin(tiltY + t * 0.14)
+    const cosY = Math.cos(tiltY + t * 0.1)
+    const sinY = Math.sin(tiltY + t * 0.1)
     const cosX = Math.cos(tiltX)
     const sinX = Math.sin(tiltX)
 
@@ -110,8 +107,8 @@ function mountParticleOrb(canvas, options) {
       bSize[b].length = 0
     }
 
-    const maxSpeed = 1.95 + bankPulse * 1.15 + burstEnv * 1.5
-    const minSpeed = 0.65
+    const maxSpeed = 2.65 + bankPulse * 1.45 + burstEnv * 1.8
+    const minSpeed = 0.95
 
     for (let i = 0; i < count; i++) {
       let x = px[i]
@@ -121,36 +118,41 @@ function mountParticleOrb(canvas, options) {
       let uy = vy[i]
       let uz = vz[i]
 
-      // 1. Aggressive curl-like synchronized flow field + sweeping ribbon wave
-      const ph = phase[i]
-      const wave = Math.sin(x * 2.6 + t * 2.1 - ph * 0.35)
-      const sw1 = Math.cos(y * 3.1 - z * 2.2 + t * 2.6)
-      const sw2 = Math.sin(z * 2.8 + x * 2.1 - t * 2.3)
+      // 1. Sweeping delayed ribbon spine (real murmuration wave propagation across the flock)
+      const lag = phase[i] * 0.42
+      const lt = t - lag
+      const leadX = Math.sin(lt * 1.25) * 0.92 + Math.cos(lt * 2.1) * 0.25 + (pointer.active ? pointer.x * 0.48 : 0)
+      const leadY = Math.sin(lt * 1.85) * 0.56 + Math.sin(lt * 0.9) * 0.22 + (pointer.active ? pointer.y * 0.36 : 0)
+      const leadZ = Math.cos(lt * 1.05) * 0.78
 
-      // Tangential vortex + figure-8 dive steering shared across the flock
-      const tx = (-z * dirFlip + sw1 * 0.95) * (1.8 + bankPulse * 2.2)
-      const ty = (Math.sin(t * 1.9 + x * 2.0) * 0.95 + wave * 0.65) * 1.75
-      const tz = (x * dirFlip + sw2 * 0.95) * (1.8 + bankPulse * 2.2)
+      // 2. Aggressive curl-like synchronized flow field + sharp banking snap
+      const wave = Math.sin(x * 2.1 + t * 2.4 - lag * 1.8)
+      const sw1 = Math.cos(y * 2.4 - z * 1.9 + t * 2.9)
+      const sw2 = Math.sin(z * 2.2 + x * 1.8 - t * 2.5)
 
-      // 2. Elastic flock cohesion toward moving murmuration center + crisp shell pressure
+      const tx = (-z * dirFlip * 0.85 + sw1 * 1.35) * (2.1 + bankPulse * 2.4)
+      const ty = (Math.cos(lt * 2.2 + x * 1.6) * 1.25 + wave * 0.9) * 2.0
+      const tz = (x * dirFlip * 0.85 + sw2 * 1.35) * (2.1 + bankPulse * 2.4)
+
+      // 3. Elastic ribbon cohesion + wide inner separation so flock billows instead of clumping
       const dx = leadX - x
       const dy = leadY - y
       const dz = leadZ - z
       const distSq = dx * dx + dy * dy + dz * dz + 0.0001
       const dist = Math.sqrt(distSq)
-      const pull = dist > 0.72 ? 3.8 : dist < 0.22 ? -1.9 : 1.15
+      const pull = dist > 0.62 ? 3.6 : dist < 0.32 ? -2.6 : 0.75
 
-      // 3. Click hawk-burst scatter impulse followed by rapid snap-back
-      const burstF = burstEnv > 0.01 ? (burstEnv > 0.45 ? -4.2 : 3.2) * burstEnv / Math.max(0.25, dist) : 0
+      // 4. Click hawk-burst scatter impulse followed by rapid snap-back
+      const burstF = burstEnv > 0.01 ? (burstEnv > 0.45 ? -5.4 : 3.6) * burstEnv / Math.max(0.28, dist) : 0
 
       const ag = agility[i]
       const ax = (tx + dx * pull + (x - leadX) * burstF) * ag
       const ay = (ty + dy * pull + (y - leadY) * burstF) * ag
       const az = (tz + dz * pull + (z - leadZ) * burstF) * ag
 
-      ux += ax * dt * 2.6
-      uy += ay * dt * 2.6
-      uz += az * dt * 2.6
+      ux += ax * dt * 2.8
+      uy += ay * dt * 2.8
+      uz += az * dt * 2.8
 
       const spd = Math.sqrt(ux * ux + uy * uy + uz * uz) || 0.001
       if (spd > maxSpeed) {
@@ -161,16 +163,16 @@ function mountParticleOrb(canvas, options) {
         ux *= s; uy *= s; uz *= s
       }
 
-      x += ux * dt * 0.92
-      y += uy * dt * 0.92
-      z += uz * dt * 0.92
+      x += ux * dt * 0.96
+      y += uy * dt * 0.96
+      z += uz * dt * 0.96
 
-      // Soft bounding sphere containment
+      // Wide soft bounding volume
       const radSq = x * x + y * y + z * z
-      if (radSq > 1.35) {
-        const inv = 1.16 / Math.sqrt(radSq)
+      if (radSq > 2.4) {
+        const inv = 1.54 / Math.sqrt(radSq)
         x *= inv; y *= inv; z *= inv
-        ux *= 0.85; uy *= 0.85; uz *= 0.85
+        ux *= 0.88; uy *= 0.88; uz *= 0.88
       }
 
       px[i] = x; py[i] = y; pz[i] = z
